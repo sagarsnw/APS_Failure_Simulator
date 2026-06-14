@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>APS Failure Simulator — EU GMP Annex 1</title>
+<style>
+  :root{
+    --paper:#f4f1ea; --ink:#1a1a17; --ink2:#43433d; --ink3:#86857c;
+    --line:#cfcabc; --line2:#e2ddd0; --accent:#9a3b2e; --accent-soft:#f0e4e0;
+    --good:#3f6b4f; --good-soft:#e3ece5; --bad:#9a3b2e; --bad-soft:#f3e3e0;
+    --warn:#8f6919; --warn-soft:#f3ecdd; --panel:#eae6db;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{background:var(--paper);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+  body{max-width:640px;margin:0 auto;min-height:100vh;padding:0 0 50px;}
+  .frame{border-left:1px solid var(--line);border-right:1px solid var(--line);min-height:100vh;padding:0 20px;position:relative;overflow:hidden;}
+
+  header{padding:22px 0 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:10;}
+  .kicker{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.12em;font-weight:700;text-transform:uppercase;}
+  .kicker .a{color:var(--accent);}
+  .kicker .b{color:var(--ink3);font-weight:500;}
+  .progress-track{height:3px;background:var(--line2);border-radius:2px;margin-top:14px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--accent);width:0;transition:width .45s cubic-bezier(.4,0,.2,1);}
+
+  .viewport{position:relative;}
+  .slide{width:100%;}
+  .slide-enter-right{animation:enterRight .42s cubic-bezier(.33,1,.68,1);}
+  .slide-enter-left{animation:enterLeft .42s cubic-bezier(.33,1,.68,1);}
+  @keyframes enterRight{from{opacity:0;transform:translateX(60px);}to{opacity:1;transform:translateX(0);}}
+  @keyframes enterLeft{from{opacity:0;transform:translateX(-60px);}to{opacity:1;transform:translateX(0);}}
+
+  .stage{padding:24px 0 10px;}
+  .step-tag{display:inline-block;font-size:11px;letter-spacing:.14em;font-weight:700;text-transform:uppercase;
+    color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:5px 12px;margin-bottom:16px;}
+  .phase-tag{display:inline-block;font-size:10px;letter-spacing:.16em;font-weight:700;text-transform:uppercase;
+    color:var(--ink3);margin-left:8px;}
+  .situation{font-size:13px;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:10px;}
+  h1.q{font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.01em;margin-bottom:14px;}
+  .narrative{font-size:16px;color:var(--ink2);margin-bottom:8px;}
+  .narrative .em{color:var(--ink);font-weight:600;}
+  .data-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px 16px;margin:16px 0;}
+  .data-card .dc-h{font-size:11px;letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:var(--accent);margin-bottom:9px;}
+  .data-row{display:flex;justify-content:space-between;font-size:14.5px;padding:6px 0;border-bottom:1px dashed var(--line);gap:14px;}
+  .data-row:last-child{border-bottom:0;}
+  .data-row .k{color:var(--ink2);}
+  .data-row .v{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;}
+  .data-row .v.flag{color:var(--accent);}
+
+  .prompt{font-size:17px;font-weight:700;margin:20px 0 13px;}
+
+  .choices{display:flex;flex-direction:column;gap:11px;}
+  button.choice{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);
+    border-radius:14px;padding:15px 15px;font-size:15.5px;line-height:1.4;color:var(--ink);cursor:pointer;
+    transition:transform .12s ease,border-color .12s ease,background .12s ease;font-weight:500;}
+  button.choice:active{transform:scale(.985);}
+  button.choice .ch-label{display:flex;align-items:flex-start;gap:11px;}
+  button.choice .dot{flex:0 0 26px;height:26px;border:1.5px solid var(--accent);border-radius:50%;
+    color:var(--accent);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+
+  .outcome{padding:22px 0 8px;}
+  .verdict{border-radius:14px;padding:17px 17px;margin-bottom:16px;border:1.5px solid;}
+  .verdict.good{background:var(--good-soft);border-color:var(--good);}
+  .verdict.bad{background:var(--bad-soft);border-color:var(--bad);}
+  .verdict.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .verdict .v-tag{font-size:12px;letter-spacing:.12em;font-weight:800;text-transform:uppercase;margin-bottom:8px;}
+  .verdict.good .v-tag{color:var(--good);}
+  .verdict.bad .v-tag{color:var(--bad);}
+  .verdict.warn .v-tag{color:var(--warn);}
+  .verdict .v-body{font-size:15.5px;color:var(--ink);line-height:1.5;}
+  .verdict .v-body strong{font-weight:700;}
+
+  .clause{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);
+    border-radius:10px;padding:13px 14px;margin-bottom:15px;}
+  .clause .c-ref{flex:0 0 auto;font-weight:800;color:var(--accent);font-size:13px;letter-spacing:.04em;white-space:nowrap;}
+  .clause .c-txt{font-size:13.5px;color:var(--ink2);line-height:1.45;}
+
+  .next-btn,.restart-btn{display:block;width:100%;text-align:center;border-radius:14px;padding:16px;
+    font-size:16px;font-weight:700;cursor:pointer;border:none;margin-top:8px;letter-spacing:.01em;}
+  .next-btn{background:var(--ink);color:var(--paper);}
+  .next-btn:active{transform:scale(.985);}
+  .restart-btn{background:transparent;color:var(--accent);border:1.5px solid var(--accent);margin-top:12px;}
+
+  .ending{text-align:center;padding:28px 0 10px;}
+  .ending .big{font-size:46px;font-weight:900;letter-spacing:-.02em;margin:6px 0;line-height:1;}
+  .ending .big.pass{color:var(--good);}
+  .ending .big.fail{color:var(--bad);}
+  .ending .sub{font-size:15px;color:var(--ink2);margin-bottom:18px;}
+  .scorecard{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin:16px 0;}
+  .scorecard .sc-h{font-size:11px;letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:var(--accent);margin-bottom:8px;}
+  .scorecard .sc-row{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-bottom:1px dashed var(--line);gap:12px;}
+  .scorecard .sc-row:last-child{border-bottom:0;}
+  .scorecard .sc-row .ok{color:var(--good);font-weight:700;white-space:nowrap;}
+  .scorecard .sc-row .no{color:var(--bad);font-weight:700;white-space:nowrap;}
+
+  footer{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 6px;
+    display:flex;justify-content:space-between;align-items:center;font-size:11px;
+    letter-spacing:.07em;text-transform:uppercase;font-weight:700;gap:10px;}
+  footer .f-name{color:var(--ink);white-space:nowrap;}
+  footer .f-role{color:var(--ink3);font-weight:500;text-align:right;}
+
+  .corner{position:fixed;width:14px;height:14px;pointer-events:none;z-index:20;}
+  .corner.tl{top:6px;left:6px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);}
+  .corner.tr{top:6px;right:6px;border-top:2px solid var(--accent);border-right:2px solid var(--accent);}
+  @media(min-width:660px){.corner{display:none;}}
+
+  .hint{font-size:13px;color:var(--ink3);font-style:italic;margin-top:14px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="frame">
+  <header>
+    <div class="kicker">
+      <span class="a">EU GMP ANNEX 1</span>
+      <span class="b" id="stepCount">DECISION 0 / 6</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  </header>
+
+  <div class="viewport"><div id="app" class="slide"></div></div>
+
+  <footer>
+    <span class="f-name">SAGAR SONAWALA</span>
+    <span class="f-role">Pharma Microbiologist · GMP</span>
+  </footer>
+</div>
+
+<div class="corner tl"></div>
+<div class="corner tr"></div>
+
+<script>
+/* ============================================================
+   APS / MEDIA FILL FAILURE SIMULATOR  (v4)
+   - Phased question bank (Triage → Containment → Root Cause → Resolution)
+   - Draws a subset per phase, in phase order (logical sequence preserved)
+   - Options shuffled & length-balanced; correct answer lands anywhere
+   Clause refs: EU GMP Annex 1 (2022) §8.16,§9.34,§9.38,§9.39,§9.41,§9.45,§9.46
+   ============================================================ */
+
+/* ---- utility ---- */
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function pick(arr,n){ return shuffle(arr).slice(0,n); }
+
+/* ============================================================
+   QUESTION BANK
+   Each q: {id, label, phase, prompt, narrative, options:[{t,ok,kind,ref,clause,why}]}
+   kind: 'bad' | 'warn'  (only used on wrong answers)
+   Options are written length-balanced — correct answers are NOT longer.
+   ============================================================ */
+const BANK = [
+
+/* ---------- PHASE 1 · TRIAGE (always shown, first) ---------- */
+{
+  id:'classify', label:'Classification', phase:1, fixedFirst:true,
+  prompt:'Classify the result.',
+  narrative:`A single unit in the incubated media fill is unmistakably turbid at Day 14. The line operator argues the rate is negligible.`,
+  options:[
+    {t:'Pass it — 1 in 9,760 sits below a 0.1% rate, so document and release.', ok:false, kind:'bad',
+     ref:'§9.46', clause:'The target should be zero growth. Any contaminated unit should result in a failed process simulation.',
+     why:'Annex 1 sets a zero-growth target, not an acceptable rate. One unit fails the APS.'},
+    {t:'Fail the APS. A single contaminated unit fails the simulation outright.', ok:true,
+     ref:'§9.46', clause:'The target should be zero growth. Any contaminated unit should result in a failed process simulation.',
+     why:'Correct. Zero-growth target — one positive is a failed APS, full stop.'},
+    {t:'Re-incubate the unit a further week to confirm before you decide.', ok:false, kind:'bad',
+     ref:'§9.46', clause:'Any contaminated unit should result in a failed process simulation and the following actions should occur...',
+     why:'Growth is growth. Re-incubating delays the mandatory investigation and quarantine.'},
+  ]
+},
+
+/* ---------- PHASE 2 · CONTAINMENT ---------- */
+{
+  id:'discarded', label:'Discarded units', phase:2,
+  prompt:'During reconciliation, 40 units were removed mid-run and not incubated. Your call?',
+  narrative:`The batch record shows <span class="em">40 units pulled during an intervention</span> and binned — never incubated. Production says discarded units simply don't count.`,
+  options:[
+    {t:'Accept it — discarded units are out of scope and need no review.', ok:false, kind:'bad',
+     ref:'§9.41', clause:'In no case should more units be removed during a media fill intervention than would be cleared during a production run.',
+     why:'Removal is only defensible if the SOP pre-defines it and it mirrors routine practice. Unexplained removal is a finding.'},
+    {t:'Verify the SOP pre-defined this removal and it mirrors a routine fill.', ok:true,
+     ref:'§9.41', clause:'...only if production SOPs clearly specify that units must be removed under the same circumstances.',
+     why:'Correct. The control is prospective: the SOP must specify removal type, location and number before the run.'},
+    {t:'Recover the 40 from the waste stream and incubate them now to be safe.', ok:false, kind:'warn',
+     ref:'§9.41', clause:'...comparable with units discarded during a routine fill...',
+     why:'Improvised recovery isn\'t a validated control and won\'t withstand scrutiny. The rule is prospective, not retrospective.'},
+  ]
+},
+{
+  id:'lineproduct', label:'Product on line', phase:2,
+  prompt:'Production wants to finish the batch currently filling. Allow it?',
+  narrative:`Line 3 is mid-fill on a commercial batch right now. Seven batches are already filled since the last successful APS, none released.`,
+  options:[
+    {t:'Let the current batch finish, then stop and quarantine the line.', ok:false, kind:'bad',
+     ref:'§9.46(v)', clause:'All products manufactured on a line subsequent to a process simulation failure should be quarantined until a successful resolution has occurred.',
+     why:'Finishing adds more at-risk product. Once the APS fails, product on the line is quarantined — not completed.'},
+    {t:'Stop filling immediately and quarantine all product on the line.', ok:true,
+     ref:'§9.46(v)', clause:'All products manufactured on a line subsequent to a process simulation failure should be quarantined...',
+     why:'Correct. The line stops and product is held until the failure is resolved.'},
+    {t:'Release the three oldest batches, as they predate the failed run.', ok:false, kind:'bad',
+     ref:'§9.46(iv)', clause:'All other batches not released to the market should be included in the scope of the investigation.',
+     why:'Nothing is released while the failure is open — even batches filled before the failed APS are in scope.'},
+  ]
+},
+
+/* ---------- PHASE 3 · ROOT CAUSE ---------- */
+{
+  id:'intervention', label:'Unqualified intervention', phase:3,
+  prompt:'The unit traces to an intervention that isn\'t on the qualified list. Your focus?',
+  narrative:`The turbid unit time-correlates to a <span class="em">corrective Grade A entry</span> to clear a stopper jam — and that intervention <span class="em">is not on the site's qualified list</span>.`,
+  options:[
+    {t:'Identify the organism only — the intervention is incidental detail.', ok:false, kind:'bad',
+     ref:'§8.16', clause:'There should be an authorised list of allowed and qualified interventions that may occur during production.',
+     why:'The unqualified intervention is the deeper finding — chasing only the microbe misses the system failure.'},
+    {t:'Treat the unqualified intervention as a primary finding in its own right.', ok:true,
+     ref:'§8.16 / §9.34', clause:'Non-qualified interventions should only be used in exceptional circumstances... recorded and fully investigated under the PQS.',
+     why:'Correct. Interventions must be pre-authorised, risk-assessed and reflected in the APS — an un-assessed Grade A entry is a control breakdown.'},
+    {t:'Add it to the qualified list now so it\'s covered for next time.', ok:false, kind:'warn',
+     ref:'§8.16', clause:'The procedures listing interventions should be first evaluated via risk management and APS and kept up to date.',
+     why:'Backfilling after a failure, without risk assessment and APS representation, papers over the event. Qualification precedes use.'},
+  ]
+},
+{
+  id:'readday', label:'Read-day diagnostics', phase:3,
+  prompt:'A second positive appears — Day 4, while the first was Day 11. Interpretation?',
+  narrative:`Micro flags a <span class="em">second turbid unit</span>. It turned positive on <span class="em">Day 4</span>; the first appeared on <span class="em">Day 11</span>. Two positives, very different read days.`,
+  options:[
+    {t:'Two in 9,760 is still tiny — note both and continue the review.', ok:false, kind:'warn',
+     ref:'§9.46(i)', clause:'An investigation to determine the most probable root cause(s).',
+     why:'Counting positives misses the signal — early vs late growth can point to different sources.'},
+    {t:'Read the spread as diagnostic — early and late may mean two sources.', ok:true,
+     ref:'§9.46(i)', clause:'An investigation to determine the most probable root cause(s).',
+     why:'Correct. Day-4 growth suggests higher bioburden/robust organism; Day-11 suggests low-level or slow-grower — both chased.'},
+    {t:'Count only the first; the Day-4 unit is probably a media artefact.', ok:false, kind:'bad',
+     ref:'§9.46', clause:'The target should be zero growth. Any contaminated unit should result in a failed process simulation.',
+     why:'Dismissing a positive as artefact without investigation is exactly what triggers findings.'},
+  ]
+},
+{
+  id:'orgid', label:'Organism ID', phase:3,
+  prompt:'How far do you push identification of the contaminant?',
+  narrative:`The lab has the isolate in hand and asks how far to identify it. The investigation needs a probable source.`,
+  options:[
+    {t:'Genus level is sufficient to record and move the investigation on.', ok:false, kind:'warn',
+     ref:'§9.45', clause:'Microorganisms isolated from contaminated units should be identified to the species level when practical...',
+     why:'Genus rarely tells you where it came from — species ID is what enables source attribution.'},
+    {t:'Identify to species level where practical to attribute the source.', ok:true,
+     ref:'§9.45', clause:'...identified to the species level when practical, to assist in the determination of the likely source of the contaminant.',
+     why:'Correct. Species-level ID drives the CAPA — operator flora, environment, utility or component.'},
+    {t:'Once failure is confirmed, the ID won\'t change it — discard the unit.', ok:false, kind:'bad',
+     ref:'§9.45', clause:'Microorganisms isolated from contaminated units should be identified to the species level when practical...',
+     why:'The organism is your key evidence. Discarding it before ID destroys source attribution.'},
+  ]
+},
+{
+  id:'operator', label:'Operator qualification', phase:3,
+  prompt:'The implicated operator last did an APS 11 months ago. Significance?',
+  narrative:`The operator who made the Grade A entry is pulled into review. Their file shows <span class="em">last successful APS participation 11 months ago</span>.`,
+  options:[
+    {t:'Not connected to this failure — keep it outside the investigation.', ok:false, kind:'warn',
+     ref:'§9.39', clause:'Each operator should participate in at least one successful APS annually.',
+     why:'It\'s a separate, independent finding regardless of root cause.'},
+    {t:'Flag it as a distinct finding — annual operator APS is mandatory.', ok:true,
+     ref:'§9.39', clause:'Each operator should participate in at least one successful APS annually.',
+     why:'Correct. An 11-month gap on an operator intervening in Grade A is its own qualification lapse.'},
+    {t:'Acceptable — annual means within the calendar year, so 11 is fine.', ok:false, kind:'bad',
+     ref:'§9.39', clause:'Each operator should participate in at least one successful APS annually.',
+     why:'"Annually" is a rolling year, not "sometime this calendar year." Letting it stretch is how gaps form.'},
+  ]
+},
+
+/* ---------- PHASE 4 · RESOLUTION ---------- */
+{
+  id:'lookback', label:'Investigation scope', phase:4,
+  prompt:'How far back does your batch review reach?',
+  narrative:`You now scope the records review. The last successful APS was five months ago, with multiple batches filled in between.`,
+  options:[
+    {t:'Only the batch filled immediately before the failed APS run.', ok:false, kind:'bad',
+     ref:'§9.46(iv)', clause:'A prompt review of all appropriate records relating to aseptic production since the last successful APS.',
+     why:'Too narrow. The window reaches back to the last successful APS — five months — not just one batch.'},
+    {t:'Every batch produced since the last successful APS, all status.', ok:true,
+     ref:'§9.46(iv)', clause:'...a risk assessment of potential sterile breaches in batches manufactured since the last successful process simulation.',
+     why:'Correct. Released and unreleased batches across the whole window need a documented breach risk assessment.'},
+    {t:'Only batches already shipped to market need to be reviewed now.', ok:false, kind:'bad',
+     ref:'§9.46(iv)', clause:'All other batches not released to the market should be included in the scope of the investigation.',
+     why:'Unreleased batches are in scope too — they must be held pending the outcome.'},
+  ]
+},
+{
+  id:'repeat', label:'Resumption gate', phase:4,
+  prompt:'Management proposes three repeat APS, back-to-back, all day shift. Approve?',
+  narrative:`Root cause is converging. Management wants Line 3 back fast via <span class="em">three repeat APS over three days, all on day shift</span>.`,
+  options:[
+    {t:'Approve — three consecutive passes is the requirement, so it qualifies.', ok:false, kind:'warn',
+     ref:'§9.38', clause:'...at least three consecutive satisfactory simulation tests that cover all working shifts...',
+     why:'Three is the number, but they must represent the shifts and worst-case tied to the failure — not a convenient set.'},
+    {t:'Require three passes that also cover the shifts and worst-case.', ok:true,
+     ref:'§9.38', clause:'...three consecutive satisfactory simulation tests that cover all working shifts that the aseptic process may occur in.',
+     why:'Correct. Design must challenge the implicated shift/intervention, not avoid them for speed.'},
+    {t:'One convincing repeat plus enhanced EM is enough to resume.', ok:false, kind:'bad',
+     ref:'§9.46(iii)', clause:'A sufficient number of successful, consecutive repeat media fills (normally a minimum of 3).',
+     why:'One run plus EM does not re-establish control. Minimum is normally three consecutive successful APS.'},
+  ]
+},
+{
+  id:'operatoraction', label:'Operator disposition', phase:4,
+  prompt:'Root cause points to operator activity. What happens to the operator?',
+  narrative:`The investigation attributes the breach to the operator's aseptic technique during the Grade A intervention.`,
+  options:[
+    {t:'Note it in the report; no change to their duties is needed now.', ok:false, kind:'bad',
+     ref:'§9.46(vi)', clause:'Where the failure was related to operator activity, actions to limit the operator\'s activities... should be taken.',
+     why:'A documented operator link requires limiting their activities until retrained and requalified.'},
+    {t:'Limit their activities until they are retrained and requalified.', ok:true,
+     ref:'§9.46(vi)', clause:'...actions to limit the operator\'s activities, until retrained and requalified, should be taken.',
+     why:'Correct. The operator is restricted pending retraining and successful requalification.'},
+    {t:'Remove them from all cleanroom roles permanently as a precaution.', ok:false, kind:'warn',
+     ref:'§9.46(vi)', clause:'...until retrained and requalified...',
+     why:'Disproportionate. The requirement is to limit pending requalification, not permanent removal.'},
+  ]
+},
+{
+  id:'resume', label:'Resume production', phase:4,
+  prompt:'CAPA is in place and repeat APS scheduled. Can production restart now?',
+  narrative:`CAPA is approved, the three repeat APS are scheduled but <span class="em">not yet complete</span>. Commercial pressure is mounting to restart.`,
+  options:[
+    {t:'Restart now under heightened monitoring; run the APS in parallel.', ok:false, kind:'bad',
+     ref:'§9.46(vii)', clause:'Production should resume only after completion of successful revalidation.',
+     why:'Parallel running produces at-risk product against an unproven process.'},
+    {t:'Hold until the repeat APS pass and revalidation is complete.', ok:true,
+     ref:'§9.46(vii)', clause:'Production should resume only after completion of successful revalidation.',
+     why:'Correct. No restart until successful revalidation is complete.'},
+    {t:'Restart the lowest-risk product first while APS is finishing.', ok:false, kind:'warn',
+     ref:'§9.46(vii)', clause:'Production should resume only after completion of successful revalidation.',
+     why:'There\'s no "low-risk exception" — resumption waits for successful revalidation across the board.'},
+  ]
+},
+];
+
+/* ============================================================
+   GAME STATE & SELECTION
+   ============================================================ */
+const PER_PLAY = 6;           // questions shown per playthrough
+let state = { idx:0, queue:[], log:[] };
+
+const app = document.getElementById('app');
+const progress = document.getElementById('progress');
+const stepCount = document.getElementById('stepCount');
+
+/* Build a phase-ordered, sub-sampled queue.
+   Phase 1: always the fixed 'classify' first.
+   Phases 2–4: draw from each phase, keep phase order, fill to PER_PLAY. */
+function buildQueue(){
+  const p1 = BANK.filter(q=>q.phase===1);
+  const p2 = BANK.filter(q=>q.phase===2);
+  const p3 = BANK.filter(q=>q.phase===3);
+  const p4 = BANK.filter(q=>q.phase===4);
+
+  // fixed opener
+  const queue = [ p1[0] ];
+
+  // remaining slots distributed across phases 2,3,4 (root cause weighted)
+  // target: 1 from P2, 2–3 from P3, 1–2 from P4 → total PER_PLAY
+  const take2 = pick(p2, 1);
+  const take3 = pick(p3, 3);
+  const take4 = pick(p4, 1 + Math.round(Math.random())); // 1 or 2
+
+  let mids = [...take2, ...take3, ...take4];
+  // trim/pad to PER_PLAY-1
+  mids = mids.slice(0, PER_PLAY-1);
+  // ensure phase order preserved
+  mids.sort((a,b)=>a.phase-b.phase);
+
+  return queue.concat(mids);
+}
+
+function phaseName(p){ return {1:'Triage',2:'Containment',3:'Root Cause',4:'Resolution'}[p]||''; }
+
+function setProgress(){
+  progress.style.width = Math.min(100,(state.idx/state.queue.length)*100) + '%';
+  stepCount.textContent = 'DECISION ' + Math.min(state.idx+1,state.queue.length) + ' / ' + state.queue.length;
+}
+
+/* slide transition */
+function render(html){
+  app.classList.remove('slide-enter-right');
+  void app.offsetWidth;
+  app.innerHTML = html;
+  app.classList.add('slide-enter-right');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- INTRO ---------- */
+function intro(){
+  state = { idx:0, queue:buildQueue(), log:[] };
+  stepCount.textContent = 'DECISION 0 / ' + state.queue.length;
+  progress.style.width='0';
+  render(`
+    <div class="stage">
+      <span class="step-tag">Aseptic Process Simulation</span>
+      <div class="situation">The Scenario</div>
+      <h1 class="q">You are the QA Lead. A media fill just failed.</h1>
+      <p class="narrative">Routine semi-annual <span class="em">APS</span> on Filling Line 3, soybean-casein digest medium, incubated and read to Day 14. You'll work the investigation in sequence — <span class="em">triage, containment, root cause, resolution</span>.</p>
+      <div class="data-card">
+        <div class="dc-h">Run Summary — Line 3</div>
+        <div class="data-row"><span class="k">Units filled</span><span class="v">9,800</span></div>
+        <div class="data-row"><span class="k">Removed mid-run (intervention)</span><span class="v flag">40 · not incubated</span></div>
+        <div class="data-row"><span class="k">Units incubated</span><span class="v">9,760</span></div>
+        <div class="data-row"><span class="k">Turbid units</span><span class="v flag">1 (Day 14)</span></div>
+        <div class="data-row"><span class="k">Last successful APS</span><span class="v">5 months ago</span></div>
+        <div class="data-row"><span class="k">Batches filled since</span><span class="v flag">7 (un-released)</span></div>
+      </div>
+      <p class="narrative" style="color:var(--ink3);font-size:14px;">No two playthroughs are the same — questions and options are drawn fresh each time.</p>
+      <button class="next-btn" onclick="startRun()">Begin the investigation →</button>
+    </div>`);
+}
+
+function startRun(){ state.idx=0; showQuestion(); }
+
+/* ---------- QUESTION ---------- */
+function showQuestion(){
+  const q = state.queue[state.idx];
+  setProgress();
+  // shuffle options; remember which index is correct
+  const opts = shuffle(q.options);
+  const letters = ['A','B','C','D'];
+  const btns = opts.map((o,i)=>{
+    return `<button class="choice" onclick="answer(${i})">
+      <span class="ch-label"><span class="dot">${letters[i]}</span><span>${o.t}</span></span></button>`;
+  }).join('');
+  state._opts = opts;  // stash for answer()
+  render(`
+    <div class="stage">
+      <span class="step-tag">${q.label}</span><span class="phase-tag">${phaseName(q.phase)}</span>
+      <p class="narrative">${q.narrative}</p>
+      <p class="prompt">${q.prompt}</p>
+      <div class="choices">${btns}</div>
+    </div>`);
+}
+
+/* ---------- ANSWER ---------- */
+function answer(i){
+  const q = state.queue[state.idx];
+  const o = state._opts[i];
+  state.log.push({label:q.label, ok:!!o.ok});
+  const kind = o.ok ? 'good' : (o.kind||'bad');
+  const word = o.ok ? 'COMPLIANT' : (kind==='warn' ? 'PARTIAL — FINDING' : 'STOP — FINDING');
+  const last = state.idx >= state.queue.length-1;
+  const btn = o.ok
+    ? (last
+        ? `<button class="next-btn" onclick="showEnding(true)">See your result →</button>`
+        : `<button class="next-btn" onclick="nextQuestion()">Continue →</button>`)
+    : `<button class="next-btn" onclick="showEnding(false)">See where you ended →</button>
+       <button class="restart-btn" onclick="intro()">↻ Restart the investigation</button>`;
+  render(`
+    <div class="outcome">
+      <div class="verdict ${kind}">
+        <div class="v-tag">${word}</div>
+        <div class="v-body">${o.why}</div>
+      </div>
+      <div class="clause">
+        <span class="c-ref">${o.ref}</span>
+        <span class="c-txt">"${o.clause}"</span>
+      </div>
+      ${btn}
+    </div>`);
+}
+
+function nextQuestion(){ state.idx++; showQuestion(); }
+
+/* ---------- ENDING ---------- */
+function showEnding(passedAll){
+  setProgress();
+  const rows = state.log.map(e=>
+    `<div class="sc-row"><span>${e.label}</span><span class="${e.ok?'ok':'no'}">${e.ok?'✓ Correct':'✗ Misstep'}</span></div>`
+  ).join('');
+  const allOk = state.log.every(e=>e.ok) && passedAll;
+
+  const head = allOk ? `
+      <div class="ending">
+        <span class="step-tag">Investigation Closed</span>
+        <div class="big pass">PASS</div>
+        <p class="sub">You worked the failure the way Annex 1 demands — triaged, contained, root-caused and resolved without a single misstep.</p>
+      </div>` : `
+      <div class="ending">
+        <span class="step-tag">Investigation Closed</span>
+        <div class="big fail">483</div>
+        <p class="sub">Your path triggered at least one inspector finding. In a media fill failure, one shortcut can put every batch since the last successful APS at risk.</p>
+      </div>`;
+
+  render(head + `
+    <div class="scorecard">
+      <div class="sc-h">Your Decisions</div>
+      ${rows}
+    </div>
+    <div class="clause">
+      <span class="c-ref">§9.46</span>
+      <span class="c-txt">The chain: zero-growth target → contain product & reconcile discards (§9.41) → qualified-intervention control (§8.16/§9.34) → root cause incl. species ID (§9.45) & operator APS (§9.39) → look-back to last successful APS → 3 consecutive APS covering shifts/worst-case (§9.38) → resume only after revalidation.</span>
+    </div>
+    <button class="next-btn" onclick="intro()">↻ Play again — you'll get a different set</button>
+    <p class="hint">Different questions every time. How many on your team would close it clean? Tag them.</p>`);
+}
+
+/* boot */
+intro();
+</script>
+</body>
+</html>
